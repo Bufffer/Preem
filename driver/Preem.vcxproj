@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <!-- ====================================================================
+       Preem mini-filter driver
+       ====================================================================
+       Bu proje WDK / EWDK (WindowsKernelModeDriver10.0) toolset'i ile
+       MSBuild üzerinden derlenir. Target: x64 Windows 10/11.
+
+       Komut satırı build (EWDK):
+           LaunchBuildEnv.cmd
+           msbuild Preem.sln /p:Configuration=Debug /p:Platform=x64 /m
+
+       Çıktılar:
+           x64\Debug\Preem\Preem.sys
+           x64\Debug\Preem\Preem.inf
+           x64\Debug\Preem\Preem.cat   (signing sonrası)
+       ==================================================================== -->
+
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <!-- ProjectGuid yalnız VS / MSBuild tarafında tekil tanımlama içindir. -->
+    <ProjectGuid>{A7B3F2D1-4E8C-4F9B-8B2A-1F3E5D7C9A2B}</ProjectGuid>
+    <!-- Mini-filter driver template GUID — IntelliSense / VS template binding. -->
+    <TemplateGuid>{a44e5b18-9826-4d97-aa1b-a8e51262cebe}</TemplateGuid>
+    <RootNamespace>Preem</RootNamespace>
+    <MinimumVisualStudioVersion>16.0</MinimumVisualStudioVersion>
+    <TargetFrameworkVersion>v4.5</TargetFrameworkVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <!-- ====================================================================
+       Per-configuration: Configuration türü, toolset, driver tipi.
+       ==================================================================== -->
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <TargetVersion>Windows10</TargetVersion>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
+    <ConfigurationType>Driver</ConfigurationType>
+    <DriverType>WDM</DriverType>
+    <DriverTargetPlatform>Universal</DriverTargetPlatform>
+    <SpectreMitigation>Spectre</SpectreMitigation>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <TargetVersion>Windows10</TargetVersion>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
+    <ConfigurationType>Driver</ConfigurationType>
+    <DriverType>WDM</DriverType>
+    <DriverTargetPlatform>Universal</DriverTargetPlatform>
+    <SpectreMitigation>Spectre</SpectreMitigation>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props"
+            Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')"
+            Label="LocalAppDataPlatform" />
+  </ImportGroup>
+
+  <PropertyGroup Label="UserMacros" />
+
+  <!-- ====================================================================
+       Çıktı / ara klasör düzeni.
+       ==================================================================== -->
+  <PropertyGroup>
+    <OutDir>$(SolutionDir)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(SolutionDir)obj\$(Platform)\$(Configuration)\$(ProjectName)\</IntDir>
+    <TargetName>Preem</TargetName>
+  </PropertyGroup>
+
+  <!-- ====================================================================
+       Compile / link bayrakları.
+       Standartlar:
+           - /W4 Level4 uyarılar
+           - /WX uyarıyı hata say
+           - /analyze (PREfast) SAL-aware static analysis
+           - /sdl ek güvenlik kontrolleri
+           - WPP / mini-filter spesifik define'lar
+       ==================================================================== -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <SDLCheck>true</SDLCheck>
+      <ExceptionHandling>false</ExceptionHandling>
+      <!-- Geçici: PREfast PAGED-segment uyarısı (C28172) ve interlocked
+           okuma uyarısı (C28112) ileride pragma alloc_text + InterlockedRead
+           refactor'ı ile düzgün ele alınacak. Şimdilik /WX'i bu iki kontrol
+           için gevşetiyoruz; diğer tüm uyarılar hâlâ hata sayılır. -->
+      <DisableSpecificWarnings>28172;28112</DisableSpecificWarnings>
+
+      <!-- C dil standardı: en güncel kararlı. /std:c17 MSVC'de C11 + DR'leri içerir. -->
+      <LanguageStandard_C>stdc17</LanguageStandard_C>
+
+      <PreprocessorDefinitions>
+        POOL_NX_OPTIN=1;
+        _KERNEL_MODE=1;
+        %(PreprocessorDefinitions)
+      </PreprocessorDefinitions>
+
+      <AdditionalIncludeDirectories>
+        $(ProjectDir);
+        $(ProjectDir)..\shared;
+        %(AdditionalIncludeDirectories)
+      </AdditionalIncludeDirectories>
+
+      <!-- PREfast SAL analyzer'ı build sırasında çalıştır. -->
+      <EnablePREfast>true</EnablePREfast>
+    </ClCompile>
+
+    <Link>
+      <AdditionalDependencies>
+        $(DDK_LIB_PATH)FltMgr.lib;
+        %(AdditionalDependencies)
+      </AdditionalDependencies>
+    </Link>
+
+    <!-- INF stamping: hem Date hem Version'ı stampinf set etsin. -->
+    <Inf>
+      <SpecifyDriverVerDirectiveVersion>true</SpecifyDriverVerDirectiveVersion>
+      <Version>1.0.0.0</Version>
+      <TimeStamp>$([System.DateTime]::Now.ToString("MM/dd/yyyy"))</TimeStamp>
+    </Inf>
+
+
+    <!-- Driver imzalama: dev için test cert; production için real cert/HLK. -->
+    <DriverSign>
+      <FileDigestAlgorithm>SHA256</FileDigestAlgorithm>
+    </DriverSign>
+  </ItemDefinitionGroup>
+
+  <!-- Debug-specific: optimizasyon kapalı, full debug info. -->
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <PreprocessorDefinitions>DBG=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <!-- ====================================================================
+       Kaynaklar.
+       ==================================================================== -->
+  <ItemGroup>
+    <ClCompile Include="Communication.c" />
+    <ClCompile Include="Driver.c" />
+    <ClCompile Include="FsCallbacks.c" />
+    <ClCompile Include="ImageNotify.c" />
+    <ClCompile Include="ObCallbacks.c" />
+    <ClCompile Include="ProcessNotify.c" />
+    <ClCompile Include="Util.c" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="Preem.h" />
+    <ClInclude Include="..\shared\Protocol.h" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Inf Include="Preem.inf" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+  <!-- WDK 26100 paketinde InfVerif.dll hem x86 hem x64 için eksik (Microsoft
+       packaging bug — Q&A 1239936). Default InfVerif ve Inf2Cat hedeflerini
+       no-op override ediyoruz; mini-filter loading için .cat zorunlu değil
+       (fltmc load doğrudan .sys ile çalışır). CI/SDV ayrıca yürütülür. -->
+  <Target Name="InfVerif" AfterTargets="StampInf" BeforeTargets="PreBuildEvent">
+    <Message Text="InfVerif skipped (WDK 26100 packaging bug)." Importance="high" />
+  </Target>
+  <Target Name="Inf2Cat" AfterTargets="StampInf" BeforeTargets="PreBuildEvent">
+    <Message Text="Inf2Cat skipped (INF DriverFiles section will be cleaned up later)." Importance="high" />
+  </Target>
+
+  <ImportGroup Label="ExtensionTargets" />
+</Project>

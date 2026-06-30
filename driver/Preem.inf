@@ -1,0 +1,72 @@
+;
+; Preem.inf — Preem kernel sensor mini-filter (POC).
+;
+; ÖNEMLI: Altitude 385201 yalnızca DEV/POC içindir. Production sürümü için
+; Microsoft Filter Manager Allocated Altitudes listesinden tahsis isteyin
+; (FSFilter Activity Monitor: 360000-389999).
+;
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = "ActivityMonitor"
+ClassGuid   = {b86dff51-a31e-4bac-b3cf-e8cfe75c9fc2}
+Provider    = %ManufacturerName%
+DriverVer   = 01/01/2026,1.0.0.0
+CatalogFile = Preem.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir          = 12              ; %WinDir%\System32\drivers
+Preem.DriverFiles       = 12
+
+[DefaultInstall.NTamd64]
+OptionDesc          = %ServiceDescription%
+CopyFiles           = Preem.DriverFiles
+
+[DefaultInstall.NTamd64.Services]
+AddService          = %ServiceName%,,Preem.Service
+
+[DefaultUninstall.NTamd64]
+LegacyUninstall     = 1
+DelFiles            = Preem.DriverFiles
+
+[DefaultUninstall.NTamd64.Services]
+DelService          = %ServiceName%,0x200   ; SPSVCINST_STOPSERVICE
+
+[Preem.Service]
+DisplayName         = %ServiceName%
+Description         = %ServiceDescription%
+ServiceBinary       = %12%\Preem.sys
+Dependencies        = "FltMgr"
+ServiceType         = 2                     ; SERVICE_FILE_SYSTEM_DRIVER
+StartType           = 3                     ; SERVICE_DEMAND_START
+ErrorControl        = 1                     ; SERVICE_ERROR_NORMAL
+LoadOrderGroup      = "FSFilter Activity Monitor"
+AddReg              = Preem.AddRegistry
+
+[Preem.AddRegistry]
+HKR,,"DebugFlags",0x00010001,0x0
+HKR,,"SupportedFeatures",0x00010001,0x3
+HKR,"Instances","DefaultInstance",0x00000000,%DefaultInstance%
+HKR,"Instances\"%Instance1.Name%,"Altitude",0x00000000,%Instance1.Altitude%
+HKR,"Instances\"%Instance1.Name%,"Flags",0x00010001,%Instance1.Flags%
+
+[Preem.DriverFiles]
+Preem.sys
+
+[SourceDisksFiles]
+Preem.sys = 1,,
+
+[SourceDisksNames]
+1 = %DiskId1%,,,
+
+[Strings]
+ManufacturerName    = "Preem"
+ServiceDescription  = "Preem Endpoint Sensor"
+ServiceName         = "Preem"
+DiskId1             = "Preem Installation Disk"
+
+DefaultInstance     = "Preem Instance"
+Instance1.Name      = "Preem Instance"
+Instance1.Altitude  = "385201"
+Instance1.Flags     = 0x0
